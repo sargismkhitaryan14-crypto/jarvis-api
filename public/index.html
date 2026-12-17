@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>JARVIS — Chat</title>
+
+<style>
+:root {
+  --bg-main: #000000;
+  --bg-sidebar: #0b0b0b;
+  --bg-input: #171717;
+  --bg-hover: #1f1f1f;
+  --border: #262626;
+  --text-main: #ececec;
+  --text-muted: #8e8e8e;
+  --accent-blue: #2563eb;
+  --accent-blue-hover: #3b82f6;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  overflow: hidden;
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: transparent;
+  border: none;
+}
+
+.app {
+  display: flex;
+  height: 100dvh;
+  width: 100vw;
+  position: relative;
+}
+
+/* Затемнение фона при открытом меню на телефоне */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 40;
+}
+
+.sidebar-overlay.show {
+  display: block;
+}
+
+/* ===== ЛЕВЫЙ САЙДБАР ===== */
+.sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  transition: transform 0.25s ease;
+  z-index: 50;
+}
+
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 14px;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.close-sidebar-btn {
+  display: none;
+  font-size: 20px;
+  color: var(--text-muted);
+  padding: 2px 6px;
+}
+
+.nav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--text-main);
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.nav-btn:hover {
+  background: var(--bg-hover);
+}
+
+.nav-btn.primary {
+  background: rgba(255, 255, 255, 0.06);
+  margin-bottom: 6px;
+}
+
+.nav-btn.primary:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.section-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 14px 10px 6px;
+  font-weight: 600;
+}
+
+.chat-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #d4d4d4;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.chat-item:hover,
+.chat-item.active {
+  background: var(--bg-hover);
+  color: #fff;
+}
+
+.chat-item-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.chat-item-del {
+  opacity: 0;
+  color: var(--text-muted);
+  padding: 0 4px;
+  font-size: 14px;
+}
+
+.chat-item:hover .chat-item-del {
+  opacity: 1;
+}
+
+.chat-item-del:hover {
+  color: #ef4444;
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #333;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.user-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.user-plan {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lang-select {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--text-main);
+  outline: none;
+}
+
+/* ===== ОСНОВНАЯ ОБЛАСТЬ ===== */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--bg-main);
+  height: 100dvh;
+  width: 100%;
+}
+
+.topbar {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.menu-btn {
+  display: none;
+  font-size: 22px;
+  color: var(--text-main);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.menu-btn:hover {
+  background: var(--bg-hover);
+}
+
+.model-badge {
+  font-size: 14px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+/* Контейнер сообщений */
+.messages-container {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.messages-inner {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Экран приветствия */
+.welcome-screen {
+  margin: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  max-width: 560px;
+  width: 100%;
+}
+
+.welcome-title {
+  font-size: 26px;
+  font-weight: 600;
+  color: #fff;
+  margin: 0;
+}
+
+.quick-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.prompt-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid #1e1e1e;
+  color: #b5b5b5;
+  font-size: 14px;
+  text-align: left;
+  transition: all 0.15s;
+}
+
+.prompt-chip:hover {
+  background: var(--bg-input);
+  color: #fff;
+  border-color: #333;
+}
+
+/* Сообщения */
+.msg {
+  display: flex;
+  width: 100%;
+  line-height: 1.55;
+  font-size: 15px;
+}
+
+.msg.user {
+  justify-content: flex-end;
+}
+
+.msg.user .msg-bubble {
+  background: #212121;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 20px;
+  max-width: 82%;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.msg.assistant {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.msg.assistant .msg-avatar {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #dbeafe, #3b82f6 65%, #1d4ed8);
+  margin-top: 2px;
+}
+
+.msg.assistant .msg-bubble {
+  color: var(--text-main);
+  max-width: 85%;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.msg.error .msg-bubble {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+
+/* ===== НИЖНЯЯ ПАНЕЛЬ ВВОДА ===== */
+.input-area {
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+}
+
+/* Голосовая сфера (орб) */
+.voice-orb-wrap {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.voice-orb-wrap.active {
+  display: flex;
+}
+
+.voice-orb {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #bfdbfe 35%, #60a5fa 70%, #2563eb 100%);
+  box-shadow: 0 0 28px rgba(96, 165, 250, 0.45);
+  animation: orbFloat 3s ease-in-out infinite;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.voice-orb.speaking {
+  animation: orbSpeak 0.6s ease-in-out infinite alternate;
+  box-shadow: 0 0 42px rgba(96, 165, 250, 0.85);
+}
+
+.voice-status-text {
+  font-size: 12px;
+  color: var(--text-muted);
+  max-width: 90%;
+  text-align: center;
+}
+
+@keyframes orbFloat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes orbSpeak {
+  from { transform: scale(0.95); }
+  to { transform: scale(1.16); }
+}
+
+.input-pill {
+  width: 100%;
+  max-width: 760px;
+  background: var(--bg-input);
+  border: 1px solid #2b2b2b;
+  border-radius: 28px;
+  padding: 6px 8px 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.15s;
+}
+
+.input-pill:focus-within {
+  border-color: #404040;
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #a3a3a3;
+  font-size: 18px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.icon-btn:hover {
+  background: #2a2a2a;
+  color: #fff;
+}
+
+.chat-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  color: #fff;
+  padding: 8px 4px;
+  min-width: 0;
+}
+
+.chat-input::placeholder {
+  color: var(--text-muted);
+}
+
+.voice-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.voice-btn:hover {
+  background: var(--accent-blue-hover);
+}
+
+.voice-btn.active {
+  background: #2563eb;
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.7);
+}
+
+/* ===== МОБИЛЬНАЯ АДАПТАЦИЯ ===== */
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .menu-btn {
+    display: inline-grid;
+    place-items: center;
+  }
+
+  .close-sidebar-btn {
+    display: block;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="brand-name">JARVIS</div>
+      <button class="close-sidebar-btn" onclick="toggleSidebar(false)">×</button>
+    </div>
+
+    <button class="nav-btn primary" onclick="createNewChat(); toggleSidebar(false);">
+      <span>✎</span> Новый чат
+    </button>
+    <button class="nav-btn" onclick="openMobileLink('google'); toggleSidebar(false);">
+      <span>🌐</span> Открыть Google
+    </button>
+    <button class="nav-btn" onclick="openMobileLink('youtube'); toggleSidebar(false);">
+      <span>▶️</span> Открыть YouTube
+    </button>
+    <button class="nav-btn" onclick="openMobileLink('telegram'); toggleSidebar(false);">
+      <span>✈️</span> Открыть Telegram
+    </button>
+
+    <div class="section-label">Недавние</div>
+    <div class="chat-list" id="chat-list"></div>
+
+    <div class="sidebar-footer">
+      <select class="lang-select" id="lang-select" onchange="changeLanguage(this.value)">
+        <option value="ru-RU">Русский (ru-RU)</option>
+        <option value="hy-AM">Հայերեն (hy-AM)</option>
+        <option value="en-US">English (en-US)</option>
+        <option value="ar-SA">العربية (ar-SA)</option>
+        <option value="zh-CN">中文 (zh-CN)</option>
+      </select>
+
+      <div class="user-row">
+        <div class="avatar">SA</div>
+        <div class="user-info">
+          <span class="user-name">Sargis</span>
+          <span class="user-plan">Jarvis Mobile</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" onclick="toggleSidebar(true)" title="Меню">☰</button>
+        <div class="model-badge">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">Готов к работе</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="messages-container" id="messages-container">
+      <div class="messages-inner" id="messages-inner"></div>
+    </div>
+
+    <div class="input-area">
+      <div class="voice-orb-wrap" id="voice-orb-wrap">
+        <div class="voice-orb" id="voice-orb"></div>
+        <div class="voice-status-text" id="voice-status-text">Слушаю...</div>
+      </div>
+
+      <div class="input-pill">
+        <button class="icon-btn" onclick="createNewChat()" title="Новый чат">+</button>
+        <input
+          type="text"
+          id="chat-input"
+          class="chat-input"
+          placeholder="Спросить JARVIS..."
+          onkeydown="if(event.key==='Enter') sendTextMessage()"
+        />
+        <button class="icon-btn" onclick="toggleVoiceMode()" title="Микрофон">🎙</button>
+        <button class="voice-btn" id="voice-btn" onclick="toggleVoiceMode()" title="Голосовой режим">
+          |||
+        </button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  // Замени на точный URL своего сервиса на Render (например: https://jarvis-api-xxxx.onrender.com)
+  const API_BASE = "https://jarvis-api.onrender.com";
+
+  const STORAGE_KEY = "jarvis_chats_v1";
+  let chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  let activeChatId = null;
+
+  let currentLang = "ru-RU";
+  let isVoiceMode = false;
+  let isJarvisSpeaking = false;
+  let recognition = null;
+
+  let speechBuffer = "";
+  let silenceTimer = null;
+  const SILENCE_DELAY_MS = 1800;
+
+  function toggleSidebar(open) {
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("sidebar-overlay");
+    if (open) {
+      sidebar.classList.add("open");
+      overlay.classList.add("show");
+    } else {
+      sidebar.classList.remove("open");
+      overlay.classList.remove("show");
+    }
+  }
+
+  function saveChats() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  }
+
+  function createNewChat() {
+    activeChatId = null;
+    renderChatList();
+    renderMessages();
+    document.getElementById("chat-input").focus();
+  }
+
+  function getOrCreateActiveChat(firstText) {
+    let chat = chats.find(c => c.id === activeChatId);
+    if (!chat) {
+      chat = {
+        id: Date.now().toString(),
+        title: firstText.slice(0, 32) + (firstText.length > 32 ? "..." : ""),
+        messages: []
+      };
+      chats.unshift(chat);
+      activeChatId = chat.id;
+      saveChats();
+      renderChatList();
+    }
+    return chat;
+  }
+
+  function selectChat(id) {
+    activeChatId = id;
+    renderChatList();
+    renderMessages();
+    toggleSidebar(false);
+  }
+
+  function deleteChat(event, id) {
+    event.stopPropagation();
+    chats = chats.filter(c => c.id !== id);
+    if (activeChatId === id) {
+      activeChatId = chats[0]?.id || null;
+    }
+    saveChats();
+    renderChatList();
+    renderMessages();
+  }
+
+  function renderChatList() {
+    const list = document.getElementById("chat-list");
+    list.innerHTML = "";
+    if (chats.length === 0) {
+      list.innerHTML = `<div style="padding: 8px 10px; font-size: 12px; color: #666;">Пока нет диалогов</div>`;
+      return;
+    }
+    chats.forEach(chat => {
+      const item = document.createElement("div");
+      item.className = "chat-item" + (chat.id === activeChatId ? " active" : "");
+      item.onclick = () => selectChat(chat.id);
+
+      const title = document.createElement("span");
+      title.className = "chat-item-title";
+      title.textContent = chat.title;
+
+      const del = document.createElement("button");
+      del.className = "chat-item-del";
+      del.textContent = "×";
+      del.onclick = e => deleteChat(e, chat.id);
+
+      item.appendChild(title);
+      item.appendChild(del);
+      list.appendChild(item);
+    });
+  }
+
+  function renderMessages() {
+    const container = document.getElementById("messages-inner");
+    const scrollBox = document.getElementById("messages-container");
+    const chat = chats.find(c => c.id === activeChatId);
+
+    if (!chat || chat.messages.length === 0) {
+      container.innerHTML = `
+        <div class="welcome-screen">
+          <h1 class="welcome-title">Чем могу помочь, Sargis?</h1>
+          <div class="quick-prompts">
+            <button class="prompt-chip" onclick="sendQuickPrompt('Открой YouTube')">▶️ Открыть YouTube</button>
+            <button class="prompt-chip" onclick="sendQuickPrompt('Открой Telegram')">✈️ Открыть Telegram</button>
+            <button class="prompt-chip" onclick="sendQuickPrompt('Объясни, как работает нейросеть простыми словами')">💡 Как работает нейросеть</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = "";
+    chat.messages.forEach(m => {
+      const row = document.createElement("div");
+      row.className = `msg ${m.role}`;
+
+      if (m.role === "assistant") {
+        const av = document.createElement("div");
+        av.className = "msg-avatar";
+        row.appendChild(av);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg-bubble";
+      bubble.textContent = m.content;
+      row.appendChild(bubble);
+
+      container.appendChild(row);
+    });
+
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+  }
+
+  function sendQuickPrompt(text) {
+    processCommand(text);
+  }
+
+  function sendTextMessage() {
+    const input = document.getElementById("chat-input");
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    processCommand(text);
+  }
+
+  function setStatus(text, color = "#22c55e") {
+    document.getElementById("status-text").textContent = text;
+    document.getElementById("status-dot").style.background = color;
+  }
+
+  function changeLanguage(langCode) {
+    currentLang = langCode;
+    if (recognition && isVoiceMode) {
+      recognition.stop();
+    }
+  }
+
+  function speakText(text) {
+    if (!window.speechSynthesis || !isVoiceMode) return;
+
+    isJarvisSpeaking = true;
+    clearTimeout(silenceTimer);
+    speechBuffer = "";
+    if (recognition) {
+      try {
+        recognition.abort();
+      } catch (e) {}
+    }
+
+    window.speechSynthesis.cancel();
+
+    const orb = document.getElementById("voice-orb");
+    const vText = document.getElementById("voice-status-text");
+    orb.classList.add("speaking");
+    vText.textContent = "Джарвис говорит...";
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = currentLang;
+    utterance.rate = 1.0;
+    utterance.pitch = 0.95;
+
+    const finishSpeaking = () => {
+      orb.classList.remove("speaking");
+      if (!isVoiceMode) {
+        isJarvisSpeaking = false;
+        return;
+      }
+
+      vText.textContent = "Слушаю...";
+      speechBuffer = "";
+
+      setTimeout(() => {
+        isJarvisSpeaking = false;
+        if (isVoiceMode && recognition) {
+          try {
+            recognition.lang = currentLang;
+            recognition.start();
+          } catch (e) {}
+        }
+      }, 600);
+    };
+
+    utterance.onend = finishSpeaking;
+    utterance.onerror = finishSpeaking;
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function openMobileLink(appName) {
+    const links = {
+      google: { url: "https://www.google.com", message: "Открываю Google, сэр." },
+      youtube: { url: "https://www.youtube.com", message: "Открываю YouTube, сэр." },
+      telegram: { url: "https://t.me/", message: "Открываю Telegram, сэр." },
+      spotify: { url: "https://open.spotify.com", message: "Открываю Spotify, сэр." }
+    };
+
+    const target = links[appName];
+    if (!target) return;
+
+    const chat = getOrCreateActiveChat("Открытие " + appName);
+    chat.messages.push({ role: "assistant", content: target.message });
+    saveChats();
+    renderMessages();
+    speakText(target.message);
+
+    window.open(target.url, "_blank");
+  }
+
+  async function processCommand(text) {
+    const chat = getOrCreateActiveChat(text);
+    chat.messages.push({ role: "user", content: text });
+    saveChats();
+    renderMessages();
+
+    const lower = text.toLowerCase();
+
+    if (lower.includes("открой") && (lower.includes("google") || lower.includes("гугл"))) {
+      return openMobileLink("google");
+    } else if (lower.includes("открой") && (lower.includes("youtube") || lower.includes("ютуб"))) {
+      return openMobileLink("youtube");
+    } else if (lower.includes("открой") && (lower.includes("telegram") || lower.includes("телеграм"))) {
+      return openMobileLink("telegram");
+    } else if (lower.includes("открой") && (lower.includes("spotify") || lower.includes("спотифай"))) {
+      return openMobileLink("spotify");
+    }
+
+    setStatus("Джарвис думает...", "#f59e0b");
+
+    try {
+      const apiMessages = chat.messages.filter(m => m.role === "user" || m.role === "assistant");
+      const response = await fetch(`${API_BASE}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: apiMessages })
+      });
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        chat.messages.push({ role: "error", content: data.error || "Ошибка сервера." });
+      } else if (data.answer) {
+        chat.messages.push({ role: "assistant", content: data.answer });
+        speakText(data.answer);
+      }
+    } catch (err) {
+      chat.messages.push({ role: "error", content: "Ошибка связи с облачным сервером." });
+    } finally {
+      saveChats();
+      renderMessages();
+      setStatus(isVoiceMode ? "Голосовой режим активен" : "Готов к работе", "#22c55e");
+    }
+  }
+
+  function toggleVoiceMode() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Устройство или браузер не поддерживает распознавание речи.");
+      return;
+    }
+
+    const orbWrap = document.getElementById("voice-orb-wrap");
+    const voiceBtn = document.getElementById("voice-btn");
+
+    if (!isVoiceMode) {
+      isVoiceMode = true;
+      speechBuffer = "";
+      clearTimeout(silenceTimer);
+      orbWrap.classList.add("active");
+      voiceBtn.classList.add("active");
+      voiceBtn.textContent = "×";
+      setStatus("Голосовой режим активен", "#3b82f6");
+      startContinuousRecognition();
+    } else {
+      isVoiceMode = false;
+      speechBuffer = "";
+      clearTimeout(silenceTimer);
+      orbWrap.classList.remove("active");
+      voiceBtn.classList.remove("active");
+      voiceBtn.textContent = "|||";
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      if (recognition) recognition.abort();
+      setStatus("Готов к работе", "#22c55e");
+    }
+  }
+
+  function startContinuousRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.lang = currentLang;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = function(event) {
+      if (isJarvisSpeaking) {
+        speechBuffer = "";
+        return;
+      }
+
+      let finalChunk = "";
+      let interimChunk = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalChunk += transcript + " ";
+        } else {
+          interimChunk += transcript;
+        }
+      }
+
+      if (finalChunk) {
+        speechBuffer += finalChunk;
+      }
+
+      const preview = (speechBuffer + interimChunk).trim();
+      const vText = document.getElementById("voice-status-text");
+      if (preview && vText) {
+        vText.textContent = "Слышу: " + preview;
+      }
+
+      clearTimeout(silenceTimer);
+      if (preview.length > 0) {
+        silenceTimer = setTimeout(async () => {
+          const textToSend = (speechBuffer + interimChunk).trim();
+          speechBuffer = "";
+          if (textToSend && !isJarvisSpeaking) {
+            if (vText) vText.textContent = "Думаю...";
+            await processCommand(textToSend);
+          }
+        }, SILENCE_DELAY_MS);
+      }
+    };
+
+    recognition.onerror = function(event) {
+      if (event.error !== "aborted") {
+        console.error("Ошибка распознавания:", event.error);
+      }
+    };
+
+    recognition.onend = function() {
+      if (isVoiceMode && !isJarvisSpeaking) {
+        setTimeout(() => {
+          if (isVoiceMode && !isJarvisSpeaking) {
+            try {
+              recognition.lang = currentLang;
+              recognition.start();
+            } catch (e) {}
+          }
+        }, 400);
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch (e) {}
+  }
+
+  renderChatList();
+  renderMessages();
+</script>
+</body>
+</html>
